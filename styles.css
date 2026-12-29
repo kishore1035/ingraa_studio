@@ -2164,9 +2164,10 @@ html[data-theme="alabaster"] .icon-sun { display: none; }
   }
 
   .lightbox-glass {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     max-height: 92vh;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .lightbox-glass .modal-close {
@@ -2183,8 +2184,22 @@ html[data-theme="alabaster"] .icon-sun { display: none; }
   .lightbox-media {
     grid-row: 1;
     grid-column: 1;
-    min-height: 280px;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
     aspect-ratio: 4 / 3;
+  }
+
+  .lightbox-media img {
+    padding: 14px;
+  }
+
+  .lb-prev {
+    left: 10px;
+  }
+
+  .lb-next {
+    right: 10px;
   }
 
   .lightbox-info {

@@ -245,8 +245,10 @@ test('Review fixes: Saved-modal focus lock, Alabaster AA contrast, visible previ
   assert.doesNotMatch(html, /Quiet Study|Quiet Fracture/i);
   assert.match(js, /art\.placeholderPhoto\s*\?\s*'[^']*PREVIEW[^']*'\s*:/);
 
-  // 4. Mobile 320px wrap & sticky mobile Lightbox close + compact info padding
+  // 4. Mobile 320px wrap & sticky mobile Lightbox close + compact centered media + info padding
   assert.match(css, /\.contact-action-main strong\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.lightbox-glass\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.lightbox-glass[\s\S]*\.lightbox-media\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0/);
   assert.match(css, /\.lightbox-glass[\s\S]*\.modal-close\s*\{[^}]*position:\s*sticky/);
   assert.match(css, /\.lightbox-info\s*\{\s*padding:\s*20px\s+18px/);
   assert.match(css, /\.footer-links a,\s*\.footer-btn-link\s*\{[^}]*min-height:\s*44px/);
