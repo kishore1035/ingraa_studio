@@ -7,6 +7,8 @@
 
   const CORE = window.INGRAA_CORE || {};
   const STUDIO_CONFIG = CORE.STUDIO_CONFIG || {};
+  const SKETCH_TO_WALL = CORE.SKETCH_TO_WALL || null;
+  const DONATION_DRIVES = CORE.DONATION_DRIVES || [];
   const ARTWORKS = CORE.ARTWORKS || [];
 
   // State
@@ -16,7 +18,11 @@
   let savedIds = loadSavedIds();
   let activeFilter = 'all';
   let activeView = 'plates';
+  let heroArtworkIndex = 0;
   let activeLightboxIndex = 0;
+  let lightboxItems = ARTWORKS;
+  let activeScrollArtwork = ARTWORKS[0] || null;
+  let cardAmbienceObserver = null;
   let toastTimer = null;
   let releaseFocusTrap = null;
   let lastFocusedTrigger = null;
@@ -28,7 +34,20 @@
   const mobileShareBtn = document.getElementById('mobileShareBtn');
   const scrollProgress = document.getElementById('scrollProgress');
 
+  const heroMediaStage = document.getElementById('heroMediaStage');
+  const heroImg = document.getElementById('heroImg');
+  const heroUnderImg = document.getElementById('heroUnderImg');
+  const heroSlideCounter = document.getElementById('heroSlideCounter');
+  const heroPlateTitle = document.getElementById('heroPlateTitle');
+  const heroInspectBtn = document.getElementById('heroInspectBtn');
+  const heroPrevBtn = document.getElementById('heroPrevBtn');
+  const heroNextBtn = document.getElementById('heroNextBtn');
+
   const galleryStage = document.getElementById('galleryStage');
+  const ambienceLayerA = document.getElementById('ambienceLayerA');
+  const ambienceLayerB = document.getElementById('ambienceLayerB');
+  let activeAmbienceSlot = 'A';
+  let lastAmbienceGlow = '';
   const emptySavedState = document.getElementById('emptySavedState');
   const emptyStateText = document.getElementById('emptyStateText');
   const savedCountEl = document.getElementById('savedCount');
@@ -38,6 +57,7 @@
   const lightboxMedia = document.getElementById('lightboxMedia');
   const closeLightboxBtn = document.getElementById('closeLightboxBtn');
   const lightboxImg = document.getElementById('lightboxImg');
+  const lbUnderImg = document.getElementById('lbUnderImg');
   const lbCode = document.getElementById('lbCode');
   const lbTitle = document.getElementById('lightboxTitle');
   const lbCategory = document.getElementById('lbCategory');
@@ -143,10 +163,11 @@
   }
 
   async function shareStudio() {
+    const shareUrl = STUDIO_CONFIG.siteUrl || window.location.href;
     const shareData = {
       title: STUDIO_CONFIG.name || 'INGRAA STUDIO',
       text: STUDIO_CONFIG.disciplineSummary || 'Original handpaintings and custom commissions by INGRAA STUDIO.',
-      url: window.location.href
+      url: shareUrl
     };
     if (navigator.share) {
       try {
@@ -157,7 +178,7 @@
       }
     }
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareUrl);
       showToast('Studio link copied');
     } catch {
       showToast('Copy link from your browser bar');
@@ -237,13 +258,300 @@
     }
   }
 
+  function syncStackUnderImage(underImg, index, delta = 1, list = ARTWORKS) {
+    if (!underImg || !Array.isArray(list) || list.length < 2) return;
+    const nextArt = list[(index + delta + list.length) % list.length];
+    underImg.src = nextArt.image;
+    underImg.width = nextArt.imageWidth;
+    underImg.height = nextArt.imageHeight;
+    // Warm the opposite adjacent frame too so both-ways swipes render immediately
+    const altArt = list[(index - delta + list.length) % list.length];
+    if (altArt && altArt.image !== nextArt.image && typeof Image !== 'undefined') {
+      const pre = new Image();
+      pre.src = altArt.image;
+    }
+  }
+
+  function attachTinderSwipe({ stage, activeImg, underImg, canSwipe, getPreviewIndex, getPreviewList, onStep }) {
+    if (!stage || !activeImg) return;
+    const prefersReduced = () =>
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let dx = 0;
+    let dy = 0;
+    let direction = null;
+    let previewDelta = 0;
+    let isAnimating = false;
+    let flyTimer = null;
+
+    function resetImmediate() {
+      clearTimeout(flyTimer);
+      flyTimer = null;
+      isAnimating = false;
+      previewDelta = 0;
+      stage.classList.add('is-swiping');
+      stage.classList.remove('is-flying-out');
+      activeImg.style.transform = '';
+      activeImg.style.opacity = '';
+      if (underImg) {
+        underImg.style.transform = '';
+        underImg.style.opacity = '';
+      }
+      void stage.offsetWidth;
+      stage.classList.remove('is-swiping');
+    }
+
+    function commitFlyOut(stepDelta) {
+      if (!isAnimating) return;
+      onStep(stepDelta);
+      resetImmediate();
+    }
+
+    stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      if (canSwipe && !canSwipe()) {
+        direction = 'blocked';
+        return;
+      }
+      if (isAnimating) {
+        commitFlyOut(dx < 0 ? 1 : -1);
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = performance.now();
+      dx = 0;
+      dy = 0;
+      previewDelta = 0;
+      direction = null;
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1 || direction === 'blocked' || direction === 'vertical') return;
+      const rawDx = e.touches[0].clientX - startX;
+      const rawDy = e.touches[0].clientY - startY;
+
+      if (!direction) {
+        if (Math.hypot(rawDx, rawDy) < 6) return;
+        if (Math.abs(rawDy) >= 12 && Math.abs(rawDy) > Math.abs(rawDx) * 1.4) {
+          direction = 'vertical';
+          return;
+        }
+        if (Math.abs(rawDx) >= 6 && Math.abs(rawDx) >= Math.abs(rawDy) * 0.75) {
+          direction = 'horizontal';
+          stage.classList.add('is-swiping');
+        } else {
+          return;
+        }
+      }
+
+      dx = rawDx;
+      dy = rawDy;
+      if (dx === 0) return;
+
+      if (e.cancelable) e.preventDefault();
+
+      const stepDelta = dx < 0 ? 1 : -1;
+      if (underImg && getPreviewIndex && stepDelta !== previewDelta) {
+        previewDelta = stepDelta;
+        const previewList = (getPreviewList && getPreviewList()) || ARTWORKS;
+        const nextArt = previewList[(getPreviewIndex() + stepDelta + previewList.length) % previewList.length];
+        if (nextArt) {
+          underImg.src = nextArt.image;
+          underImg.width = nextArt.imageWidth;
+          underImg.height = nextArt.imageHeight;
+        }
+      }
+
+      const stageW = stage.clientWidth || 320;
+      const absDx = Math.abs(dx);
+      const progress = Math.min(1, absDx / Math.max(stageW * 0.38, 105));
+      const reduced = prefersReduced();
+      const tilt = reduced ? 0 : Math.max(-15, Math.min(15, dx * 0.055));
+      const dropY = reduced ? 0 : Math.max(-16, Math.min(20, dy * 0.14));
+
+      activeImg.style.transform = `translate3d(${dx.toFixed(1)}px, ${dropY.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+      activeImg.style.opacity = '1';
+
+      if (underImg) {
+        const scale = 0.91 + progress * 0.09;
+        const liftY = (1 - progress) * 10;
+        underImg.style.transform = `translate3d(0, ${liftY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        underImg.style.opacity = (0.45 + progress * 0.55).toFixed(3);
+      }
+    }, { passive: false });
+
+    function finishTouch(cancelled) {
+      if (direction !== 'horizontal') {
+        direction = null;
+        return;
+      }
+      direction = null;
+      stage.classList.remove('is-swiping');
+
+      const stageW = stage.clientWidth || 320;
+      const elapsed = Math.max(16, performance.now() - startTime);
+      const absDx = Math.abs(dx);
+      const vx = absDx / elapsed;
+      const threshold = Math.min(54, stageW * 0.18);
+      const shouldCommit = !cancelled && absDx > 0 && (absDx >= threshold || (absDx >= 22 && vx >= 0.25));
+
+      if (!shouldCommit) {
+        activeImg.style.transform = '';
+        activeImg.style.opacity = '';
+        if (underImg) {
+          underImg.style.transform = '';
+          underImg.style.opacity = '';
+        }
+        return;
+      }
+
+      const stepDelta = dx < 0 ? 1 : -1;
+      const sign = dx < 0 ? -1 : 1;
+      isAnimating = true;
+      stage.classList.add('is-flying-out');
+      const exitX = sign * Math.max(stageW * 1.15, 360);
+      const exitTilt = prefersReduced() ? 0 : sign * 16;
+      activeImg.style.transform = `translate3d(${exitX.toFixed(0)}px, -16px, 0) rotate(${exitTilt}deg)`;
+      activeImg.style.opacity = '0';
+
+      if (underImg) {
+        underImg.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        underImg.style.opacity = '1';
+      }
+
+      flyTimer = setTimeout(() => commitFlyOut(stepDelta), 220);
+    }
+
+    stage.addEventListener('touchend', () => finishTouch(false), { passive: true });
+    stage.addEventListener('touchcancel', () => finishTouch(true), { passive: true });
+  }
+
+  function setHeroArtwork(index) {
+    if (ARTWORKS.length === 0) return;
+    heroArtworkIndex = (index + ARTWORKS.length) % ARTWORKS.length;
+    const art = ARTWORKS[heroArtworkIndex];
+    if (heroImg) {
+      heroImg.src = art.image;
+      heroImg.width = art.imageWidth;
+      heroImg.height = art.imageHeight;
+      heroImg.alt = art.alt;
+    }
+    syncStackUnderImage(heroUnderImg, heroArtworkIndex, 1);
+    if (heroSlideCounter) {
+      heroSlideCounter.textContent = `${pad2(heroArtworkIndex + 1)} / ${pad2(ARTWORKS.length)}`;
+    }
+    if (heroPlateTitle) {
+      heroPlateTitle.textContent = art.title;
+    }
+    if (heroInspectBtn) {
+      heroInspectBtn.dataset.openArt = String(heroArtworkIndex);
+      heroInspectBtn.setAttribute('aria-label', `Inspect ${art.title}`);
+    }
+    activeScrollArtwork = art;
+    if (lightboxModal.hidden) {
+      applyAmbience(art);
+    }
+  }
+
+  if (heroPrevBtn) {
+    heroPrevBtn.addEventListener('click', () => setHeroArtwork(heroArtworkIndex - 1));
+  }
+  if (heroNextBtn) {
+    heroNextBtn.addEventListener('click', () => setHeroArtwork(heroArtworkIndex + 1));
+  }
+  if (heroMediaStage) {
+    let heroWheelLock = false;
+    attachTinderSwipe({
+      stage: heroMediaStage,
+      activeImg: heroImg,
+      underImg: heroUnderImg,
+      getPreviewIndex: () => heroArtworkIndex,
+      onStep: (delta) => setHeroArtwork(heroArtworkIndex + delta)
+    });
+    heroMediaStage.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) >= 18) {
+        e.preventDefault();
+        if (heroWheelLock) return;
+        heroWheelLock = true;
+        setHeroArtwork(heroArtworkIndex + (e.deltaX > 0 ? 1 : -1));
+        setTimeout(() => { heroWheelLock = false; }, 260);
+      }
+    }, { passive: false });
+  }
+
+  function applyAmbience(art) {
+    const ambience = (art && art.ambience) || {};
+    const glow =
+      ambience.glow ||
+      (ambience.isMonochrome ? 'rgba(208, 208, 214, 0.16)' : 'rgba(216, 162, 54, 0.22)');
+
+    if (lightboxMedia && !lightboxModal.hidden) {
+      lightboxMedia.style.background = `radial-gradient(75% 75% at 50% 50%, ${glow} 0%, rgba(7, 7, 8, 0.94) 76%), #070708`;
+    }
+
+    if (glow === lastAmbienceGlow) return;
+    lastAmbienceGlow = glow;
+
+    if (ambienceLayerA && ambienceLayerB) {
+      const incoming = activeAmbienceSlot === 'A' ? ambienceLayerB : ambienceLayerA;
+      const outgoing = activeAmbienceSlot === 'A' ? ambienceLayerA : ambienceLayerB;
+      incoming.style.background = `radial-gradient(64% 52% at 50% 24%, ${glow} 0%, transparent 72%), radial-gradient(48% 42% at 82% 72%, ${glow} 0%, transparent 76%)`;
+      incoming.classList.add('is-visible');
+      outgoing.classList.remove('is-visible');
+      activeAmbienceSlot = activeAmbienceSlot === 'A' ? 'B' : 'A';
+    }
+  }
+
+  function observeAmbienceCards() {
+    if (cardAmbienceObserver) {
+      cardAmbienceObserver.disconnect();
+      cardAmbienceObserver = null;
+    }
+    if (!('IntersectionObserver' in window) || ARTWORKS.length === 0) return;
+
+    const heroSection = document.getElementById('top');
+    const cards = Array.from(galleryStage.querySelectorAll('.art-card[data-art-index]'));
+    cardAmbienceObserver = new IntersectionObserver(
+      (entries) => {
+        if (!lightboxModal.hidden) return;
+        let bestEntry = null;
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            if (!bestEntry || entry.intersectionRatio > bestEntry.intersectionRatio) {
+              bestEntry = entry;
+            }
+          }
+        });
+        if (!bestEntry) return;
+        if (bestEntry.target.id === 'top') {
+          activeScrollArtwork = ARTWORKS[heroArtworkIndex] || ARTWORKS[0];
+          applyAmbience(activeScrollArtwork);
+          return;
+        }
+        const idx = Number(bestEntry.target.dataset.artIndex);
+        if (Number.isInteger(idx) && ARTWORKS[idx]) {
+          activeScrollArtwork = ARTWORKS[idx];
+          applyAmbience(activeScrollArtwork);
+        }
+      },
+      { rootMargin: '-28% 0px -34% 0px', threshold: [0.15, 0.4, 0.7] }
+    );
+
+    if (heroSection) cardAmbienceObserver.observe(heroSection);
+    cards.forEach((card) => cardAmbienceObserver.observe(card));
+  }
+
   function getFilteredArtworks() {
     if (activeFilter === 'all') return ARTWORKS;
     if (activeFilter === 'saved') {
       return ARTWORKS.filter((item) => savedIds.includes(item.id));
     }
-    if (activeFilter === 'available') {
-      return ARTWORKS.filter((item) => String(item.availability || '').toLowerCase() === 'available');
+    if (activeFilter === 'bw') {
+      return ARTWORKS.filter((item) => Boolean(item.ambience && item.ambience.isMonochrome));
     }
     return ARTWORKS.filter((item) => item.category === activeFilter);
   }
@@ -311,22 +619,14 @@
     galleryStage.innerHTML = items.map((art) => {
       const idx = ARTWORKS.findIndex((a) => a.id === art.id);
       const isSaved = savedIds.includes(art.id);
-      const codeMeta = `${art.code} · ${art.year}${art.placeholderPhoto ? ' · PREVIEW' : ''}`;
       return `
-        <article class="art-card" data-span="${art.span}" data-aspect="${art.aspect}">
+        <article class="art-card" data-span="${art.span}" data-aspect="${art.aspect}" data-art-index="${idx}">
           <button type="button" class="art-card-trigger" data-open-art="${idx}" aria-label="Open ${art.title} (${art.code})">
             <span class="art-img-box">
               <img src="${art.image}" width="${art.imageWidth}" height="${art.imageHeight}" alt="${art.alt}" loading="lazy" />
             </span>
             <span class="art-card-meta">
-              <span class="art-card-left">
-                <span class="mono-micro">${codeMeta}</span>
-                <span class="art-card-title">${art.title}</span>
-              </span>
-              <span class="art-card-right">
-                <span class="art-card-sub">${art.categoryLabel}</span>
-                <span class="card-availability">${art.availability || 'Available'}</span>
-              </span>
+              <span class="art-card-title">${art.title}</span>
             </span>
           </button>
           <button type="button" class="card-save-btn ${isSaved ? 'is-saved' : ''}" data-save-id="${art.id}" aria-label="${isSaved ? 'Remove bookmark for' : 'Bookmark'} ${art.title}" aria-pressed="${isSaved}">
@@ -337,9 +637,31 @@
         </article>
       `;
     }).join('');
+    observeAmbienceCards();
   }
 
   // Event delegation for Gallery & Hero Inspect
+  if (galleryStage) {
+    galleryStage.addEventListener('pointerover', (e) => {
+      if (!lightboxModal.hidden) return;
+      const card = e.target.closest('.art-card[data-art-index]');
+      if (!card) return;
+      const idx = Number(card.dataset.artIndex);
+      if (Number.isInteger(idx) && ARTWORKS[idx]) applyAmbience(ARTWORKS[idx]);
+    });
+    galleryStage.addEventListener('pointerleave', () => {
+      if (!lightboxModal.hidden) return;
+      applyAmbience(activeScrollArtwork || ARTWORKS[0]);
+    });
+    galleryStage.addEventListener('focusin', (e) => {
+      if (!lightboxModal.hidden) return;
+      const card = e.target.closest('.art-card[data-art-index]');
+      if (!card) return;
+      const idx = Number(card.dataset.artIndex);
+      if (Number.isInteger(idx) && ARTWORKS[idx]) applyAmbience(ARTWORKS[idx]);
+    });
+  }
+
   document.addEventListener('click', (e) => {
     const saveBtn = e.target.closest('[data-save-id]');
     if (saveBtn) {
@@ -393,7 +715,9 @@
 
   // Lightbox Logic
   function syncLightboxSaveState() {
-    const art = ARTWORKS[activeLightboxIndex];
+    if (lightboxItems !== ARTWORKS) return;
+    const art = lightboxItems[activeLightboxIndex];
+    if (!art || !art.id) return;
     const isSaved = savedIds.includes(art.id);
     lbSaveBtn.classList.toggle('is-saved', isSaved);
     lbSaveBtn.setAttribute('aria-pressed', String(isSaved));
@@ -414,7 +738,7 @@
     if (!lightboxMedia || !lbDetailBtn) return;
     const zooming = !lightboxMedia.classList.contains('is-detail-zoom');
     if (zooming) {
-      const art = ARTWORKS[activeLightboxIndex] || {};
+      const art = lightboxItems[activeLightboxIndex] || {};
       if (lightboxImg) lightboxImg.style.transformOrigin = art.detailOrigin || '50% 50%';
       lightboxMedia.classList.add('is-detail-zoom');
       lbDetailBtn.classList.add('is-active');
@@ -426,47 +750,59 @@
   }
 
   function renderLightbox() {
-    const art = ARTWORKS[activeLightboxIndex];
+    const isArtworkMode = lightboxItems === ARTWORKS;
+    const art = lightboxItems[activeLightboxIndex];
+    if (!art) return;
     resetDetailZoom();
+    applyAmbience(art);
     lightboxImg.src = art.image;
     lightboxImg.width = art.imageWidth;
     lightboxImg.height = art.imageHeight;
     lightboxImg.alt = art.alt;
-    lbCode.textContent = art.placeholderPhoto ? `${art.code} · PREVIEW PHOTO` : art.code;
+    syncStackUnderImage(lbUnderImg, activeLightboxIndex, 1, lightboxItems);
+    lbCode.textContent = art.placeholderPhoto ? `${art.code} · PREVIEW PHOTO` : (art.code || art.tag || '');
     lbTitle.textContent = art.title;
-    lbCategory.textContent = art.categoryLabel;
-    lbNote.textContent = art.note;
-    lbMedium.textContent = art.medium;
-    lbDimensions.textContent = art.dimensions;
+    lbCategory.textContent = art.categoryLabel || '';
+    lbNote.textContent = art.note || '';
+    lbMedium.textContent = art.medium || '';
+    lbDimensions.textContent = art.dimensions || 'On Inquiry';
     if (lbFramed) lbFramed.textContent = art.framed || 'Unframed';
-    if (lbAvailability) lbAvailability.textContent = art.availability || 'Available';
-    lbEdition.textContent = art.edition;
-    lbYear.textContent = art.year;
+    if (lbAvailability) lbAvailability.textContent = art.availability || 'On Inquiry';
+    lbEdition.textContent = art.edition || 'Studio Series';
+    lbYear.textContent = art.year || 'Bengaluru';
+    lbSaveBtn.hidden = !isArtworkMode;
+    lbInquireBtn.textContent = isArtworkMode ? 'Inquire About This Painting' : 'Inquire About Commissions & Murals';
     syncLightboxSaveState();
   }
 
-  function openLightbox(index, triggerEl = null) {
+  function openLightbox(index, triggerEl = null, customList = null) {
     lastFocusedTrigger = triggerEl || document.activeElement;
-    activeLightboxIndex = (index + ARTWORKS.length) % ARTWORKS.length;
+    lightboxItems = Array.isArray(customList) && customList.length > 0 ? customList : ARTWORKS;
+    activeLightboxIndex = (index + lightboxItems.length) % lightboxItems.length;
     renderLightbox();
     lightboxModal.hidden = false;
     document.body.classList.add('modal-open');
     if (releaseFocusTrap) releaseFocusTrap();
     releaseFocusTrap = trapFocus(lightboxModal, closeLightbox);
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', `#art=${ARTWORKS[activeLightboxIndex].id}`);
+    if (lightboxItems === ARTWORKS && window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', `#art=${lightboxItems[activeLightboxIndex].id}`);
     }
   }
 
   function closeLightbox() {
+    const wasArtworkMode = lightboxItems === ARTWORKS;
     resetDetailZoom();
     lightboxModal.hidden = true;
+    lightboxItems = ARTWORKS;
+    lbSaveBtn.hidden = false;
+    lbInquireBtn.textContent = 'Inquire About This Painting';
     document.body.classList.remove('modal-open');
+    applyAmbience(activeScrollArtwork || ARTWORKS[0]);
     if (releaseFocusTrap) {
       releaseFocusTrap();
       releaseFocusTrap = null;
     }
-    if (window.location.hash.startsWith('#art=') && window.history && window.history.replaceState) {
+    if (wasArtworkMode && window.location.hash.startsWith('#art=') && window.history && window.history.replaceState) {
       window.history.replaceState(null, '', '#collection');
     }
     if (lastFocusedTrigger && lastFocusedTrigger.isConnected && typeof lastFocusedTrigger.focus === 'function') {
@@ -490,34 +826,27 @@
   });
 
   function stepLightbox(delta) {
-    activeLightboxIndex = (activeLightboxIndex + delta + ARTWORKS.length) % ARTWORKS.length;
+    activeLightboxIndex = (activeLightboxIndex + delta + lightboxItems.length) % lightboxItems.length;
     renderLightbox();
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', `#art=${ARTWORKS[activeLightboxIndex].id}`);
+    if (lightboxItems === ARTWORKS && window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', `#art=${lightboxItems[activeLightboxIndex].id}`);
     }
   }
 
   lbPrevBtn.addEventListener('click', () => stepLightbox(-1));
   lbNextBtn.addEventListener('click', () => stepLightbox(1));
 
-  // Touch swipe inside Lightbox media
+  // Bidirectional Tinder card swipe inside Lightbox media
   if (lightboxMedia) {
-    let touchStartX = 0;
-    let touchStartY = 0;
-    lightboxMedia.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) {
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-      }
-    }, { passive: true });
-    lightboxMedia.addEventListener('touchend', (e) => {
-      if (e.changedTouches.length !== 1) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-        stepLightbox(dx < 0 ? 1 : -1);
-      }
-    }, { passive: true });
+    attachTinderSwipe({
+      stage: lightboxMedia,
+      activeImg: lightboxImg,
+      underImg: lbUnderImg,
+      canSwipe: () => !lightboxMedia.classList.contains('is-detail-zoom'),
+      getPreviewIndex: () => activeLightboxIndex,
+      getPreviewList: () => lightboxItems,
+      onStep: (delta) => stepLightbox(delta)
+    });
   }
 
   if (lbDetailBtn) {
@@ -533,33 +862,49 @@
   }
 
   lbSaveBtn.addEventListener('click', () => {
-    toggleSave(ARTWORKS[activeLightboxIndex].id);
+    if (lightboxItems === ARTWORKS && ARTWORKS[activeLightboxIndex]) {
+      toggleSave(ARTWORKS[activeLightboxIndex].id);
+    }
   });
 
   lbInquireBtn.addEventListener('click', () => {
-    const art = ARTWORKS[activeLightboxIndex];
+    const isArtworkMode = lightboxItems === ARTWORKS;
+    const item = lightboxItems[activeLightboxIndex];
     closeLightbox();
-    openInquiry('Buy Original', `${art.code} · ${art.title}`);
+    if (isArtworkMode) {
+      openInquiry('Buy Original', `${item.code} · ${item.title}`);
+    } else {
+      openInquiry('Custom Commission', `${item.title} (Freedom Park)`);
+    }
   });
 
   // ==================== ABOUT & STUDIO PROFILE ====================
   function renderStudioAbout() {
+    const artistBioEl = document.getElementById('studioArtistBio');
     const founderEl = document.getElementById('studioFounderNote');
     const locEl = document.getElementById('studioMetaLocation');
-    const hoursEl = document.getElementById('studioMetaHours');
+    const trainingEl = document.getElementById('studioMetaTraining');
     const photoSlot = document.getElementById('studioPhotoSlot');
     const exhibitionsList = document.getElementById('studioExhibitionsList');
 
+    if (artistBioEl && Array.isArray(STUDIO_CONFIG.artistBio) && STUDIO_CONFIG.artistBio.length > 0) {
+      artistBioEl.innerHTML = '';
+      STUDIO_CONFIG.artistBio.forEach((paragraph) => {
+        const p = document.createElement('p');
+        p.textContent = paragraph;
+        artistBioEl.appendChild(p);
+      });
+    }
     if (founderEl) {
       founderEl.textContent =
         STUDIO_CONFIG.founderBio ||
         '[FOUNDER & PRACTICE NOTE PLACEHOLDER: Set STUDIO_CONFIG.founderBio in studio-core.js when ready.]';
     }
     if (locEl) {
-      locEl.textContent = STUDIO_CONFIG.address || STUDIO_CONFIG.locationLabel || 'Mumbai & Bengaluru, India';
+      locEl.textContent = STUDIO_CONFIG.address || STUDIO_CONFIG.locationLabel || 'Bengaluru, India';
     }
-    if (hoursEl) {
-      hoursEl.textContent = STUDIO_CONFIG.hours || '[HOURS PLACEHOLDER: By appointment]';
+    if (trainingEl) {
+      trainingEl.textContent = STUDIO_CONFIG.artistTraining || 'Karnataka Chitrakala Parishath';
     }
     if (photoSlot) {
       if (STUDIO_CONFIG.studioPhoto) {
@@ -603,6 +948,129 @@
     }
   }
 
+  function renderStudioEvolution() {
+    const showcase = document.getElementById('sketchToWallShowcase');
+    if (!showcase || !SKETCH_TO_WALL) return;
+
+    const sketches = Array.isArray(SKETCH_TO_WALL.sketches) ? SKETCH_TO_WALL.sketches : [];
+    const murals = Array.isArray(SKETCH_TO_WALL.murals) ? SKETCH_TO_WALL.murals : [];
+    const allEvolutionItems = [...sketches, ...murals];
+    const satyagraha = murals[0];
+    const purnaSwaraj = murals[1];
+    const ahimsa = murals[2];
+    const industry = murals[3];
+
+    const renderCard = (item, variantClass = '') => {
+      if (!item) return '';
+      const evoIdx = allEvolutionItems.indexOf(item);
+      return `
+        <figure class="evolution-card ${variantClass}">
+          <button type="button" class="evolution-card-trigger" data-open-evolution="${evoIdx}" aria-label="View ${item.title} full size">
+            <span class="evolution-card-frame">
+              <img src="${item.image}" width="${item.imageWidth}" height="${item.imageHeight}" loading="lazy" decoding="async" alt="${item.alt || item.title}" />
+            </span>
+            <span class="evolution-card-cap">
+              <span class="mono-micro">${item.tag || ''}</span>
+              <strong>${item.title || ''}</strong>
+            </span>
+          </button>
+        </figure>
+      `;
+    };
+
+    showcase.innerHTML = `
+      <div class="evolution-head">
+        <div>
+          <span class="section-kicker">${SKETCH_TO_WALL.kicker || 'ARTIST EVOLUTION'}</span>
+          <h3 class="evolution-title">${SKETCH_TO_WALL.title}</h3>
+        </div>
+        <p class="evolution-desc">${SKETCH_TO_WALL.description}</p>
+      </div>
+
+      <article class="evolution-stage-card glass-panel">
+        <div class="evolution-card-bar">
+          <span class="mono-tag">01 · PAPER &amp; INK STUDIES</span>
+          <strong>Original Portrait Sketches</strong>
+        </div>
+        <div class="evolution-sketch-grid">
+          ${sketches.map((item) => renderCard(item)).join('')}
+        </div>
+      </article>
+
+      <article class="evolution-stage-card glass-panel">
+        <div class="evolution-card-bar">
+          <span class="mono-tag">02 · FREEDOM PARK, BENGALURU</span>
+          <strong>From Pencil Strokes to Public Wall Display</strong>
+        </div>
+        <div class="evolution-murals-top">
+          ${renderCard(ahimsa, 'evolution-card-portrait')}
+          <div class="evolution-murals-right">
+            <div class="evolution-callout">
+              <span class="mono-micro">CIVIC SCALE TRANSITION</span>
+              <p>Each monochrome portrait study moved directly from paper onto outdoor civic walls in warm ochre and saffron tones celebrating India's freedom struggle.</p>
+            </div>
+            ${renderCard(satyagraha, 'evolution-card-wide')}
+          </div>
+        </div>
+        <div class="evolution-murals-bottom">
+          ${renderCard(purnaSwaraj, 'evolution-card-wide')}
+          ${renderCard(industry, 'evolution-card-wide')}
+        </div>
+      </article>
+    `;
+
+    showcase.querySelectorAll('[data-open-evolution]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const idx = Number(btn.dataset.openEvolution);
+        if (Number.isInteger(idx)) {
+          openLightbox(idx, e.currentTarget, allEvolutionItems);
+        }
+      });
+    });
+  }
+
+  function getDonateIcon(id) {
+    if (id === 'floppy') {
+      return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h11l3 3v15H5V3Z" /><rect x="8" y="3" width="7" height="5" /><rect x="8" y="13" width="8" height="6" rx="1" /></svg>';
+    }
+    if (id === 'gramophone') {
+      return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.4" /><path d="M7.5 8.5a6.5 6.5 0 0 1 9 0" /></svg>';
+    }
+    if (id === 'cds') {
+      return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.8" /><line x1="12" y1="3" x2="12" y2="9.2" /></svg>';
+    }
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="8.5" cy="12" r="1.8" /><circle cx="15.5" cy="12" r="1.8" /><line x1="10.3" y1="12" x2="13.7" y2="12" /></svg>';
+  }
+
+  function renderDonateSection() {
+    const grid = document.getElementById('donateGrid');
+    if (!grid || !Array.isArray(DONATION_DRIVES) || DONATION_DRIVES.length === 0) return;
+
+    grid.innerHTML = DONATION_DRIVES.map((item) => `
+      <article class="donate-card glass-panel">
+        <div class="donate-card-top">
+          <span class="mono-micro">${item.kicker}</span>
+          <span class="donate-icon">${getDonateIcon(item.id)}</span>
+        </div>
+        <h3>${item.title}</h3>
+        <p class="donate-accepts">${item.accepts}</p>
+        <p class="donate-becomes">
+          <span class="mono-micro">SECOND LIFE AS ART</span>
+          ${item.becomes}
+        </p>
+        <div class="donate-actions">
+          <button type="button" class="btn-glass donate-cta-btn" data-donate-ref="${item.prefill}">${item.ctaLabel}</button>
+        </div>
+      </article>
+    `).join('');
+
+    grid.querySelectorAll('[data-donate-ref]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        openInquiry('Donate Media', btn.dataset.donateRef || 'Media Donation', e.currentTarget);
+      });
+    });
+  }
+
   // ==================== CONTACT DESK, VCARD & UNIFIED INQUIRY ====================
   async function copyTextWithToast(text, successMsg) {
     try {
@@ -617,7 +1085,7 @@
 
   function downloadVCard() {
     if (!CORE.buildVCard) return;
-    const vcf = CORE.buildVCard(STUDIO_CONFIG, window.location.href);
+    const vcf = CORE.buildVCard(STUDIO_CONFIG, STUDIO_CONFIG.siteUrl || window.location.href);
     const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -637,8 +1105,8 @@
     const emailVal = STUDIO_CONFIG.email;
     const waVal = STUDIO_CONFIG.whatsapp;
     const phoneVal = STUDIO_CONFIG.phone;
-    const igHandle = STUDIO_CONFIG.handle || '@ingraa.studio';
-    const igUrl = STUDIO_CONFIG.instagramUrl || 'https://instagram.com/ingraa.studio';
+    const igHandle = STUDIO_CONFIG.handle || '@ingraa_studio';
+    const igUrl = STUDIO_CONFIG.instagramUrl || 'https://instagram.com/ingraa_studio';
 
     const channels = [
       {
@@ -663,7 +1131,7 @@
         id: 'contactCallAction',
         label: 'Direct Call',
         value: phoneVal || '[PHONE PLACEHOLDER: studio-core.js]',
-        href: phoneVal ? `tel:${phoneVal}` : '#contact',
+        href: phoneVal ? `tel:${phoneVal.replace(/[^\d+]/g, '')}` : '#contact',
         configured: Boolean(phoneVal),
         badge: phoneVal ? 'Call' : 'Placeholder'
       },
@@ -726,6 +1194,7 @@
     const briefEl = document.getElementById(opts.briefId);
     const noteEl = document.getElementById(opts.noteId);
     const copyBtn = document.getElementById(opts.copyBtnId);
+    const whatsappBtn = opts.whatsappBtnId ? document.getElementById(opts.whatsappBtnId) : null;
     const mailtoBtn = document.getElementById(opts.mailtoBtnId);
     const resetBtn = document.getElementById(opts.resetBtnId);
     const nameInput = document.getElementById(opts.nameId);
@@ -781,12 +1250,28 @@
 
       lastBrief = CORE.buildInquiryBrief ? CORE.buildInquiryBrief(payload) : payload.message;
       const mailtoUri = CORE.buildInquiryMailto ? CORE.buildInquiryMailto(STUDIO_CONFIG.email, payload) : null;
+      const waUri = CORE.buildInquiryWhatsApp ? CORE.buildInquiryWhatsApp(STUDIO_CONFIG.whatsapp, payload) : null;
 
       if (briefEl) briefEl.textContent = lastBrief;
       if (noteEl) {
-        noteEl.textContent = mailtoUri
-          ? 'Open this prepared brief in your mail app or copy it to paste into WhatsApp or DM.'
-          : 'Brief prepared locally. Studio email is currently a placeholder, so copy the brief below or add STUDIO_CONFIG.email.';
+        noteEl.textContent = waUri || mailtoUri
+          ? 'Send this prepared brief directly via WhatsApp, open it in your email app, or copy it.'
+          : 'Brief prepared locally. Copy the brief below or configure studio contact channels.';
+      }
+      if (whatsappBtn) {
+        if (waUri) {
+          whatsappBtn.href = waUri;
+          whatsappBtn.target = '_blank';
+          whatsappBtn.rel = 'noopener noreferrer';
+          whatsappBtn.setAttribute('aria-disabled', 'false');
+          whatsappBtn.textContent = 'Send via WhatsApp';
+        } else {
+          whatsappBtn.href = '#contact';
+          whatsappBtn.removeAttribute('target');
+          whatsappBtn.removeAttribute('rel');
+          whatsappBtn.setAttribute('aria-disabled', 'true');
+          whatsappBtn.textContent = 'WhatsApp Pending Config';
+        }
       }
       if (mailtoBtn) {
         if (mailtoUri) {
@@ -803,13 +1288,26 @@
       if (errorEl) errorEl.hidden = true;
       form.hidden = true;
       if (summaryEl) summaryEl.hidden = false;
-      if (copyBtn) copyBtn.focus();
+      if (whatsappBtn && waUri) {
+        whatsappBtn.focus();
+      } else if (copyBtn) {
+        copyBtn.focus();
+      }
       showToast('Inquiry brief ready');
     });
 
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
         if (lastBrief) copyTextWithToast(lastBrief, 'Inquiry brief copied');
+      });
+    }
+
+    if (whatsappBtn) {
+      whatsappBtn.addEventListener('click', (e) => {
+        if (whatsappBtn.getAttribute('aria-disabled') === 'true') {
+          e.preventDefault();
+          showToast('Configure STUDIO_CONFIG.whatsapp to enable WhatsApp launch');
+        }
       });
     }
 
@@ -843,7 +1341,8 @@
     'Buy Original': 'Share which painting you are interested in, preferred framing, or shipping city...',
     'Custom Commission': 'Share wall dimensions, room lighting photos, palette mood, and target timeline...',
     'Studio Viewing': 'Share your preferred date window to visit and inspect works in natural light...',
-    'Gallery / Press': 'Share exhibition schedule, publication context, or loan inquiry...'
+    'Gallery / Press': 'Share exhibition schedule, publication context, or loan inquiry...',
+    'Donate Media': 'Share what you have (e.g. approx count of floppy discs, CDs, or vinyl records) and your city / drop-off area...'
   };
 
   intentChips.forEach((chip) => {
@@ -874,6 +1373,10 @@
     formError.hidden = true;
     inqDiscipline.value = discipline;
     inqReference.value = reference;
+    const inqMsgInput = document.getElementById('inqMessage');
+    if (inqMsgInput && intentPlaceholders[discipline]) {
+      inqMsgInput.placeholder = intentPlaceholders[discipline];
+    }
     inquiryDrawer.hidden = false;
     document.body.classList.add('modal-open');
     if (releaseFocusTrap) releaseFocusTrap();
@@ -918,6 +1421,7 @@
     errorId: 'contactError',
     briefId: 'contactBriefPreview',
     noteId: 'contactSummaryNote',
+    whatsappBtnId: 'contactWhatsappBtn',
     copyBtnId: 'contactCopyBriefBtn',
     mailtoBtnId: 'contactMailtoBtn',
     resetBtnId: 'contactResetBtn',
@@ -936,6 +1440,7 @@
     errorId: 'formError',
     briefId: 'inqBriefPreview',
     noteId: 'inqSummaryNote',
+    whatsappBtnId: 'inqWhatsappBtn',
     copyBtnId: 'inqCopyBriefBtn',
     mailtoBtnId: 'inqMailtoBtn',
     resetBtnId: 'newInquiryBtn',
@@ -1034,21 +1539,22 @@
   window.addEventListener('hashchange', () => applyDeepLink(window.location.hash));
 
   // Sync dynamic counts & Initial Render
-  const availableCount = ARTWORKS.filter(
-    (item) => String(item.availability || '').toLowerCase() === 'available'
-  ).length;
+  const mediaCount = new Set(ARTWORKS.map((item) => item.category)).size || 3;
   const worksCountEl = document.getElementById('worksCount');
-  const availableCountEl = document.getElementById('availableCount');
+  const seriesCountEl = document.getElementById('seriesCount');
   const heroWorksEl = document.getElementById('heroWorksCount');
-  const heroAvailableEl = document.getElementById('heroAvailableCount');
+  const heroMediaEl = document.getElementById('heroMediaCount');
   if (worksCountEl) worksCountEl.textContent = pad2(ARTWORKS.length);
-  if (availableCountEl) availableCountEl.textContent = pad2(availableCount);
+  if (seriesCountEl) seriesCountEl.textContent = pad2(mediaCount);
   if (heroWorksEl) heroWorksEl.textContent = pad2(ARTWORKS.length);
-  if (heroAvailableEl) heroAvailableEl.textContent = pad2(availableCount);
+  if (heroMediaEl) heroMediaEl.textContent = pad2(mediaCount);
 
+  setHeroArtwork(0);
   updateSavedCounter();
   renderGallery();
   renderStudioAbout();
+  renderStudioEvolution();
+  renderDonateSection();
   renderContactDesk();
   applyDeepLink(window.location.hash);
 })();

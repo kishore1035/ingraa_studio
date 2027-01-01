@@ -3,12 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>INGRAA STUDIO: Original Handpaintings</title>
-  <meta name="description" content="INGRAA STUDIO: Original handpaintings on canvas and cotton paper, custom commissions, and direct studio contact." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='1.5'%3E%3Crect width='24' height='24' rx='6' fill='%23050506'/%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='4'/%3E%3Cline x1='9' y1='7.5' x2='9' y2='16.5'/%3E%3Cpath d='M12.5 16.5V7.5L16.5 16.5V7.5'/%3E%3C/svg%3E" />
+  <title>INGRAA STUDIO: Original Handpaintings &amp; Upcycled Art</title>
+  <meta name="description" content="INGRAA STUDIO by Surendra Kumar (Suri): Original handpaintings on canvas, hand-painted floppy discs, gramophone records, upcycled CDs, pen ink works, and Freedom Park murals in Bengaluru." />
+  <link rel="canonical" href="https://ingraa.studio/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="INGRAA STUDIO" />
+  <meta property="og:url" content="https://ingraa.studio/" />
+  <meta property="og:title" content="INGRAA STUDIO: Original Handpaintings &amp; Upcycled Art" />
+  <meta property="og:description" content="Original handpaintings by Surendra Kumar (Suri) across canvas, floppy discs, gramophone vinyls, upcycled CDs, and Bengaluru Freedom Park murals." />
+  <meta property="og:image" content="https://ingraa.studio/assets/art-traditional-warrior.webp" />
+  <meta property="og:image:alt" content="Traditional Warrior (Palyagara) original handpainting by INGRAA STUDIO" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="INGRAA STUDIO: Original Handpaintings &amp; Upcycled Art" />
+  <meta name="twitter:description" content="Original handpaintings across canvas, floppy discs, gramophone records, upcycled CDs, and Bengaluru Freedom Park murals." />
+  <meta name="twitter:image" content="https://ingraa.studio/assets/art-traditional-warrior.webp" />
+  <link rel="icon" type="image/webp" href="assets/ingraa-logo.webp" />
+  <link rel="preload" as="image" href="assets/art-traditional-warrior.webp" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="studio-core.js"></script>
   <script defer src="script.js"></script>
@@ -17,9 +31,12 @@
   <a href="#mainContent" class="skip-link">Skip to main content</a>
   <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 
-  <!-- Static Subtle Monochrome Grain Stage -->
+  <!-- GPU-Composited Artwork-Matched Ambience Stage -->
   <div class="ambient-stage" aria-hidden="true">
-    <div class="grain-layer"></div>
+    <div class="ambience-wash" id="ambienceWash">
+      <div class="ambience-layer is-visible" id="ambienceLayerA"></div>
+      <div class="ambience-layer" id="ambienceLayerB"></div>
+    </div>
   </div>
 
   <!-- Floating Top Utility Bar -->
@@ -27,11 +44,7 @@
     <nav class="glass-nav" aria-label="Primary navigation">
       <a href="#top" class="brand-pill" aria-label="INGRAA STUDIO home">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <line x1="9" y1="7" x2="9" y2="17" />
-            <path d="M12.5 17V7L17 17V7" />
-          </svg>
+          <img src="assets/ingraa-logo.webp" width="256" height="264" alt="" />
         </span>
         <span class="brand-text">INGRAA STUDIO</span>
       </a>
@@ -75,7 +88,7 @@
             <span class="title-line title-light">STUDIO</span>
           </h1>
           <p class="hero-lead reveal" style="--delay: 140ms;">
-            Original handpaintings on linen canvas, cotton paper, and wood panel. Tap any piece to zoom into brushwork details, check availability, or contact the studio directly from your phone.
+            Original handpaintings on canvas, hand-painted floppy discs, CDs &amp; vinyl records, and fine pen ink drawings. Tap any piece to zoom into details or message the studio from your phone.
           </p>
 
           <div class="hero-cta-row reveal" style="--delay: 180ms;">
@@ -85,37 +98,37 @@
 
           <div class="hero-foot-stats reveal" style="--delay: 220ms;">
             <div class="hero-stat">
-              <span class="stat-num" id="heroWorksCount">06</span>
-              <span class="stat-label">Paintings</span>
+              <span class="stat-num" id="heroWorksCount">22</span>
+              <span class="stat-label">Artworks</span>
             </div>
             <div class="stat-divider" aria-hidden="true"></div>
             <div class="hero-stat">
-              <span class="stat-num" id="heroAvailableCount">05</span>
-              <span class="stat-label">Available</span>
+              <span class="stat-num" id="heroMediaCount">05</span>
+              <span class="stat-label">Media</span>
             </div>
           </div>
         </div>
 
         <div class="hero-visual reveal" style="--delay: 140ms;">
-          <figure class="hero-glass-frame">
-            <div class="hero-img-wrap">
-              <img src="assets/art-hero.jpg" width="864" height="1152" fetchpriority="high" alt="Temporary preview artwork slot for Quiet Study I handpainting by INGRAA STUDIO" loading="eager" />
+          <figure class="hero-glass-frame" aria-label="Featured artworks switcher">
+            <div class="hero-img-wrap" id="heroMediaStage">
+              <img id="heroUnderImg" class="swipe-under-img" src="assets/art-bengal-tiger.webp" width="686" height="960" decoding="async" alt="" aria-hidden="true" />
+              <img id="heroImg" class="swipe-active-img" src="assets/art-traditional-warrior.webp" width="743" height="960" fetchpriority="high" decoding="async" alt="Traditional Warrior (Palyagara) full-length handpainting on golden ochre canvas by INGRAA STUDIO" loading="eager" />
+              <button type="button" class="hero-nav hero-prev icon-glass-btn" id="heroPrevBtn" aria-label="Previous featured artwork">&#8592;</button>
+              <button type="button" class="hero-nav hero-next icon-glass-btn" id="heroNextBtn" aria-label="Next featured artwork">&#8594;</button>
             </div>
             <figcaption class="hero-plate-overlay">
-              <div>
-                <span class="mono-micro">PREVIEW SLOT 01 · IG-001</span>
-                <strong>Quiet Study I</strong>
+              <div class="hero-plate-copy">
+                <div class="hero-plate-kicker">
+                  <span class="mono-micro hero-slide-counter" id="heroSlideCounter">01 / 22</span>
+                </div>
+                <strong id="heroPlateTitle">Traditional Warrior (Palyagara)</strong>
               </div>
-              <button type="button" class="pill-inspect" data-open-art="0" aria-label="Inspect Quiet Study I">
+              <button type="button" class="pill-inspect" id="heroInspectBtn" data-open-art="0" aria-label="Inspect Traditional Warrior (Palyagara)">
                 Inspect
               </button>
             </figcaption>
           </figure>
-
-          <a href="#contact" class="floating-glass-chip chip-bottom-left">
-            <span class="mono-micro">COMMISSIONS</span>
-            <strong>Custom Paintings</strong>
-          </a>
         </div>
       </div>
     </section>
@@ -126,29 +139,29 @@
       <div class="account-strip glass-panel reveal">
         <div class="account-identity">
           <div class="account-avatar" aria-hidden="true">
-            <span>IS</span>
+            <img src="assets/ingraa-logo.webp" width="256" height="264" alt="" />
           </div>
           <div class="account-meta">
             <div class="account-handle-row">
-              <span class="account-handle">@ingraa.studio</span>
+              <span class="account-handle">@ingraa_studio</span>
               <span class="verified-ring" title="Official Studio Archive" aria-label="Verified studio archive">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </span>
             </div>
-            <p class="account-bio">Original handpaintings on canvas, cotton rag paper &amp; mixed media panel. Open for viewings and custom commissions.</p>
+            <p class="account-bio">Original handpaintings on canvas, upcycled floppy discs, CDs &amp; vinyl discs, plus fine ink illustrations.</p>
           </div>
         </div>
 
         <div class="account-counters">
           <div class="ac-item">
-            <strong id="worksCount">06</strong>
-            <span>Paintings</span>
+            <strong id="worksCount">22</strong>
+            <span>Works</span>
           </div>
           <div class="ac-item">
-            <strong id="availableCount">05</strong>
-            <span>Available</span>
+            <strong id="seriesCount">05</strong>
+            <span>Media</span>
           </div>
           <div class="ac-item">
             <strong id="savedCount">00</strong>
@@ -192,10 +205,12 @@
 
         <div class="filter-bar" role="group" aria-label="Filter paintings">
           <button type="button" class="filter-pill is-active" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-pill" data-filter="floppy" aria-pressed="false">Floppy Discs</button>
+          <button type="button" class="filter-pill" data-filter="gramophone" aria-pressed="false">Gramophone Discs</button>
+          <button type="button" class="filter-pill" data-filter="upcycled" aria-pressed="false">Upcycle Art</button>
           <button type="button" class="filter-pill" data-filter="canvas" aria-pressed="false">Canvas</button>
-          <button type="button" class="filter-pill" data-filter="paper" aria-pressed="false">On Paper</button>
-          <button type="button" class="filter-pill" data-filter="mixed" aria-pressed="false">Mixed Media</button>
-          <button type="button" class="filter-pill" data-filter="available" aria-pressed="false">Available</button>
+          <button type="button" class="filter-pill" data-filter="ink" aria-pressed="false">Pen &amp; Ink</button>
+          <button type="button" class="filter-pill" data-filter="bw" aria-pressed="false">B&amp;W</button>
           <button type="button" class="filter-pill" data-filter="saved" aria-pressed="false">Saved</button>
         </div>
       </div>
@@ -212,15 +227,22 @@
       </div>
     </section>
 
+    <!-- ==================== ARTIST EVOLUTION: SKETCH TO WALL ==================== -->
+    <section class="evolution-section section-shell reveal" id="sketchToWallShowcase">
+      <!-- Hydrated by script.js from SKETCH_TO_WALL -->
+    </section>
+
     <!-- ==================== ABOUT & PRACTICE ==================== -->
     <section id="studio" class="studio-section section-shell">
       <div class="studio-intro-grid">
         <div class="studio-left reveal">
-          <span class="section-kicker">ABOUT THE ATELIER</span>
-          <h2 class="section-title">Painted by hand,<br />built for calm rooms.</h2>
-          <p class="studio-body">
-            INGRAA STUDIO creates original handpaintings in layered mineral pigment, acrylic, cold wax, charcoal, and gesso. Every canvas, wood panel, or sheet of heavyweight cotton paper is painted by hand so natural light brings out the texture of each brushstroke across the day.
-          </p>
+          <span class="section-kicker">ABOUT THE ARTIST · INGRAA STUDIO</span>
+          <h2 class="section-title">Surendra Kumar (Suri)</h2>
+          <div class="studio-bio-stack" id="studioArtistBio">
+            <p>
+              Surendra Kumar, fondly known as Suri, is an artist driven by a lifelong passion for creativity, expression, and artistic exploration. With a foundation in fine arts from Karnataka Chitrakala Parishath, he began in graphic design before embracing his calling as a full-time artist.
+            </p>
+          </div>
 
           <p class="studio-founder-note glass-subpanel" id="studioFounderNote">
             [FOUNDER &amp; PRACTICE NOTE PLACEHOLDER: Edit STUDIO_CONFIG.founderBio in studio-core.js]
@@ -229,18 +251,18 @@
           <dl class="studio-meta-list">
             <div class="studio-meta-item">
               <dt>Studio Base</dt>
-              <dd id="studioMetaLocation">Mumbai &amp; Bengaluru, India</dd>
+              <dd id="studioMetaLocation">Bengaluru, India</dd>
             </div>
             <div class="studio-meta-item">
-              <dt>Visiting Hours</dt>
-              <dd id="studioMetaHours">[HOURS PLACEHOLDER: By appointment]</dd>
+              <dt>Fine Arts Training</dt>
+              <dd id="studioMetaTraining">Karnataka Chitrakala Parishath</dd>
             </div>
           </dl>
 
           <div class="studio-signature">
-            <span class="mono-micro">INGRAA STUDIO</span>
+            <span class="mono-micro">SURENDRA KUMAR (SURI)</span>
             <span class="sig-line" aria-hidden="true"></span>
-            <span class="mono-micro">PAINTING ATELIER</span>
+            <span class="mono-micro">INGRAA STUDIO</span>
           </div>
         </div>
 
@@ -249,22 +271,6 @@
             <!-- Hydrated by script.js from STUDIO_CONFIG.studioPhoto -->
           </div>
         </div>
-      </div>
-
-      <!-- Two Core Painting Practices -->
-      <div class="disciplines-grid reveal" style="--delay: 120ms;">
-        <article class="discipline-card glass-panel">
-          <span class="mono-micro">PRACTICE I</span>
-          <h3>Original Handpaintings</h3>
-          <p>Stretched linen canvases, cradled panels, and heavyweight cotton rag works painted in small studio batches and released for direct acquisition.</p>
-          <a href="#collection" class="inline-text-link">Browse selected paintings</a>
-        </article>
-        <article class="discipline-card glass-panel">
-          <span class="mono-micro">PRACTICE II</span>
-          <h3>Custom Commissions</h3>
-          <p>Made-to-order paintings tailored to your room scale, lighting conditions, and palette preferences, developed through colour studies on paper first.</p>
-          <a href="#contact" class="inline-text-link">Start a commission brief</a>
-        </article>
       </div>
 
       <!-- Acquisition & Commission Process -->
@@ -309,6 +315,23 @@
       </div>
     </section>
 
+    <!-- ==================== DONATE OLD MEDIA FOR ART ==================== -->
+    <section id="donate" class="donate-section section-shell">
+      <div class="donate-header reveal">
+        <div>
+          <span class="section-kicker">UPCYCLE DRIVE · SECOND LIFE AS ART</span>
+          <h2 class="section-title">Donate Old Media</h2>
+        </div>
+        <p class="donate-subtitle">
+          Have old floppy discs, scratched CDs, or unused gramophone records tucked away? Donate them to INGRAA STUDIO so Suri can transform discarded media into original hand-painted artworks.
+        </p>
+      </div>
+
+      <div class="donate-grid" id="donateGrid">
+        <!-- Rendered by script.js from DONATION_DRIVES -->
+      </div>
+    </section>
+
     <!-- ==================== CONTACT STUDIO DESK ==================== -->
     <section id="contact" class="contact-section section-shell">
       <div class="contact-header reveal">
@@ -349,6 +372,7 @@
             <button type="button" class="intent-chip" data-intent="Custom Commission" aria-pressed="false">Custom Commission</button>
             <button type="button" class="intent-chip" data-intent="Studio Viewing" aria-pressed="false">Studio Viewing</button>
             <button type="button" class="intent-chip" data-intent="Gallery / Press" aria-pressed="false">Gallery / Press</button>
+            <button type="button" class="intent-chip" data-intent="Donate Media" aria-pressed="false">Donate Media</button>
           </div>
 
           <form id="contactForm" class="inquiry-form" novalidate>
@@ -356,7 +380,7 @@
 
             <div class="field-group">
               <label for="contactReference">Reference Painting (Optional)</label>
-              <input type="text" id="contactReference" name="reference" placeholder="e.g. IG-001 or Quiet Study I" />
+              <input type="text" id="contactReference" name="reference" placeholder="e.g. IG-001 or Traditional Warrior" />
             </div>
 
             <div class="field-row">
@@ -389,7 +413,8 @@
             <p class="summary-status-note" id="contactSummaryNote"></p>
             <pre class="brief-preview" id="contactBriefPreview"></pre>
             <div class="summary-actions">
-              <button type="button" class="btn-solid" id="contactCopyBriefBtn">Copy Inquiry Brief</button>
+              <a class="btn-solid summary-wa-btn" id="contactWhatsappBtn" href="#contact" aria-disabled="true">Send via WhatsApp</a>
+              <button type="button" class="btn-glass" id="contactCopyBriefBtn">Copy Brief</button>
               <a class="btn-glass" id="contactMailtoBtn" href="#contact" aria-disabled="true">Email App Pending Config</a>
             </div>
             <button type="button" class="inline-text-link" id="contactResetBtn">Edit or start another note</button>
@@ -437,14 +462,16 @@
 
       <div class="footer-links">
         <a href="#collection">Paintings</a>
+        <a href="#sketchToWallShowcase">Freedom Park</a>
         <a href="#studio">About</a>
+        <a href="#donate">Donate Media</a>
         <a href="#contact">Contact</a>
         <button type="button" class="footer-btn-link" id="footerInquireBtn">Quick Inquiry</button>
       </div>
 
       <div class="footer-meta">
-        <span class="mono-micro">@ingraa.studio</span>
-        <span class="mono-micro">© 2026 INGRAA STUDIO</span>
+        <span class="mono-micro">@ingraa_studio</span>
+        <span class="mono-micro">© 2027 INGRAA STUDIO</span>
       </div>
     </div>
   </footer>
@@ -460,7 +487,8 @@
       </button>
 
       <div class="lightbox-media" id="lightboxMedia">
-        <img id="lightboxImg" src="assets/art-hero.jpg" width="864" height="1152" alt="Artwork detail preview" />
+        <img id="lbUnderImg" class="swipe-under-img" src="assets/art-bengal-tiger.webp" width="686" height="960" decoding="async" alt="" aria-hidden="true" />
+        <img id="lightboxImg" class="swipe-active-img" src="assets/art-traditional-warrior.webp" width="743" height="960" decoding="async" alt="Traditional Warrior (Palyagara) artwork view" />
         <button type="button" class="lb-nav lb-prev icon-glass-btn" id="lbPrevBtn" aria-label="Previous artwork">&#8592;</button>
         <button type="button" class="lb-nav lb-next icon-glass-btn" id="lbNextBtn" aria-label="Next artwork">&#8594;</button>
       </div>
@@ -481,8 +509,8 @@
           </div>
         </div>
 
-        <h3 class="lb-title" id="lightboxTitle">Quiet Study I</h3>
-        <p class="lb-category mono-micro" id="lbCategory">ORIGINAL CANVAS</p>
+        <h3 class="lb-title" id="lightboxTitle">Traditional Warrior (Palyagara)</h3>
+        <p class="lb-category mono-micro" id="lbCategory">CANVAS</p>
         <p class="lb-note" id="lbNote"></p>
 
         <dl class="lb-specs">
@@ -538,12 +566,13 @@
             <option value="Custom Commission">Custom Commission</option>
             <option value="Studio Viewing">Studio Viewing</option>
             <option value="Gallery / Press">Gallery / Press</option>
+            <option value="Donate Media">Donate Old Media (CDs / Floppies / Vinyl)</option>
           </select>
         </div>
 
         <div class="field-group">
           <label for="inqReference">Reference Painting (Optional)</label>
-          <input type="text" id="inqReference" name="reference" placeholder="e.g. IG-001 · Quiet Study I" />
+          <input type="text" id="inqReference" name="reference" placeholder="e.g. IG-001 · Traditional Warrior" />
         </div>
 
         <div class="field-group">
@@ -575,7 +604,8 @@
         <p class="summary-status-note" id="inqSummaryNote"></p>
         <pre class="brief-preview" id="inqBriefPreview"></pre>
         <div class="summary-actions">
-          <button type="button" class="btn-solid" id="inqCopyBriefBtn">Copy Inquiry Brief</button>
+          <a class="btn-solid summary-wa-btn" id="inqWhatsappBtn" href="#contact" aria-disabled="true">Send via WhatsApp</a>
+          <button type="button" class="btn-glass" id="inqCopyBriefBtn">Copy Brief</button>
           <a class="btn-glass" id="inqMailtoBtn" href="#contact" aria-disabled="true">Email App Pending Config</a>
         </div>
         <button type="button" class="btn-glass full-btn" id="newInquiryBtn">Return to Archive</button>
